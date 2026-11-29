@@ -12,7 +12,7 @@ paths:
 
 ## Artisan
 
-- Use Filament-specific Artisan commands to create files. Find them with `list-artisan-commands` or `php artisan --help`.
+- Use Filament-specific Artisan commands to create files. Find them with `bin/dev artisan list`.
 - Inspect required options and always pass `--no-interaction`.
 
 ## Patterns

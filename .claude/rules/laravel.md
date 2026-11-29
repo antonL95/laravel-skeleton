@@ -10,7 +10,7 @@ CRITICAL: ALWAYS use `search-docs` tool for version-specific Laravel documentati
 
 ## Do Things the Laravel Way
 
-- Use `php artisan make:` commands to create new files (migrations, controllers, models, etc.). List available commands using the `list-artisan-commands` tool.
+- Use `php artisan make:` commands to create new files (migrations, controllers, models, etc.). List available commands with `bin/dev artisan list`.
 - If you're creating a generic PHP class, use `php artisan make:class`.
 - Pass `--no-interaction` to all Artisan commands to ensure they work without user input. Also pass the correct `--options` to ensure correct behavior.
 
@@ -27,7 +27,7 @@ CRITICAL: ALWAYS use `search-docs` tool for version-specific Laravel documentati
 
 ### Model Creation
 
-- When creating new models, create useful factories and seeders for them too. Ask the user if they need other things, using `list-artisan-commands` to check available options for `php artisan make:model`.
+- When creating new models, create useful factories and seeders for them too. Ask the user if they need other things, using `bin/dev artisan make:model --help` to check the available options.
 - Casts should be set in a `casts()` method on a model rather than the `$casts` property. Follow existing conventions from other models.
 
 ### UUID Convention

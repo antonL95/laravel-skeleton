@@ -1,3 +1,27 @@
 [mcp_servers.laravel-boost]
 command = "docker"
 args = ["compose", "exec", "-T", "php", "php", "artisan", "boost:mcp"]
+
+[mcp_servers.laravel-boost.tools.search-docs]
+approval_mode = "approve"
+
+[mcp_servers.laravel-boost.tools.database-schema]
+approval_mode = "approve"
+
+[mcp_servers.laravel-boost.tools.database-query]
+approval_mode = "approve"
+
+[mcp_servers.laravel-boost.tools.database-connections]
+approval_mode = "approve"
+
+[mcp_servers.laravel-boost.tools.last-error]
+approval_mode = "approve"
+
+[mcp_servers.laravel-boost.tools.read-log-entries]
+approval_mode = "approve"
+
+[mcp_servers.laravel-boost.tools.browser-logs]
+approval_mode = "approve"
+
+[mcp_servers.laravel-boost.tools.get-absolute-url]
+approval_mode = "approve"

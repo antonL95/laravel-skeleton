@@ -154,7 +154,7 @@ services:
   tools:
     build:
       context: docker/dev
-    image: devstack-tools:4
+    image: laravel-skeleton-tools:4
     command: ['bash', '/etc/devstack/with-dev-ca.sh', 'sleep', 'infinity']
     init: true
     healthcheck:

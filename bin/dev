@@ -9,6 +9,7 @@ local_config="$project_root/.dev.local"
 secret_prefix="LARAVEL_SKELETON_"
 main_stack_name="laravel-skeleton"
 shared_composer_cache="$main_stack_name-composer-cache"
+shared_services="mailpit"
 app_service="php"
 secret_services=(php queue)
 test_script="test:unit-local"
@@ -26,6 +27,9 @@ worktree_paths() {
 
 main_worktree="$(worktree_paths | head -n 1)"
 [ -n "$main_worktree" ] || fail "$project_root is not a git checkout."
+
+devstack_dir="${DEVSTACK_DIR:-$(dirname "$main_worktree")/devstack}"
+devstack_bin="$devstack_dir/bin/devstack"
 
 stack_name_for() {
     local base
@@ -153,6 +157,21 @@ check_secrets() {
     echo "$missing of $(wc -w <<<"$expected" | tr -d ' ') expected secrets are missing."
 }
 
+require_devstack() {
+    [ -x "$devstack_bin" ] || fail "missing $devstack_bin. Clone antonL95/devstack to $devstack_dir or set DEVSTACK_DIR."
+}
+
+start_shared_services() {
+    require_devstack
+    "$devstack_bin" up $shared_services
+}
+
+stop_unused_shared_services() {
+    if [ -x "$devstack_bin" ]; then
+        "$devstack_bin" down --if-unused
+    fi
+}
+
 check_env_file() {
     [ -f .env ] || fail "missing .env. In a worktree run bin/dev worktree:init, otherwise copy .env.example."
 
@@ -177,7 +196,7 @@ init_worktree() {
     [ -f "$main_worktree/.env" ] || fail "the main checkout has no .env to copy."
 
     grep -vE '^COMPOSE_PROJECT_NAME=' "$main_worktree/.env" \
-        | sed "s/$main_stack_name\.orb\.local/$COMPOSE_PROJECT_NAME.orb.local/g" > .env
+        | sed "s/$main_stack_name\.test/$COMPOSE_PROJECT_NAME.test/g" > .env
     echo "COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME" >> .env
 
     if [ -f "$main_worktree/.dev.local" ]; then
@@ -192,7 +211,7 @@ init_worktree() {
     done
 
     cat <<DONE
-Prepared stack $COMPOSE_PROJECT_NAME at https://$COMPOSE_PROJECT_NAME.orb.local. Next:
+Prepared stack $COMPOSE_PROJECT_NAME at https://$COMPOSE_PROJECT_NAME.test. Next:
   bin/dev composer install
   bin/dev bun install
   bin/dev up
@@ -373,6 +392,11 @@ case "$subcommand" in
     *)
         check_env_file
         docker volume create "$shared_composer_cache" >/dev/null
+        require_devstack
+        case "$subcommand" in
+            down | workers:stop | logs) ;;
+            *) "$devstack_bin" prepare ;;
+        esac
         ;;
 esac
 
@@ -382,6 +406,7 @@ case "$subcommand" in
             shift
             export COMPOSE_PROFILES=workers
         fi
+        start_shared_services
         with_secrets docker compose up -d --build "$@"
         ;;
     workers:stop)
@@ -390,6 +415,7 @@ case "$subcommand" in
         docker compose --profile workers stop $services
         ;;
     restart)
+        start_shared_services
         with_secrets docker compose up -d --build --force-recreate $(restart_services) "$@"
         ;;
     down)
@@ -398,6 +424,7 @@ case "$subcommand" in
         else
             docker compose --profile '*' down "$@"
         fi
+        stop_unused_shared_services
         ;;
     logs)
         docker compose logs -f "$@"
@@ -442,9 +469,9 @@ case "$subcommand" in
             for name in $composer_secrets; do
                 secret_flags+=(-e "$name")
             done
-            with_secrets docker compose run --rm --no-deps -e "APP_KEY=$(throwaway_app_key)" "${secret_flags[@]}" ${no_tty[@]+"${no_tty[@]}"} tools bash docker/dev/with-orbstack-ca.sh composer "$@"
+            with_secrets docker compose run --rm --no-deps -e "APP_KEY=$(throwaway_app_key)" "${secret_flags[@]}" ${no_tty[@]+"${no_tty[@]}"} tools bash /etc/devstack/with-dev-ca.sh composer "$@"
         else
-            docker compose run --rm --no-deps -e "APP_KEY=$(throwaway_app_key)" ${no_tty[@]+"${no_tty[@]}"} tools bash docker/dev/with-orbstack-ca.sh composer "$@"
+            docker compose run --rm --no-deps -e "APP_KEY=$(throwaway_app_key)" ${no_tty[@]+"${no_tty[@]}"} tools bash /etc/devstack/with-dev-ca.sh composer "$@"
         fi
         ;;
     bun)

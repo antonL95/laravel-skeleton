@@ -26,10 +26,12 @@ x-project-volumes: &project-volumes
   - &ro-compose-dev-yaml ./compose.dev.yaml:/var/www/html/compose.dev.yaml:ro
   - &ro-dockerfile ./Dockerfile:/var/www/html/Dockerfile:ro
   - &ro-docker-compose-yaml ./docker-compose.yaml:/var/www/html/docker-compose.yaml:ro
+  - &devstack-ca devstack-ca:/etc/devstack:ro
 
 x-dev-php-env: &dev-php-env
   APP_SERVICES_CACHE: /tmp/laravel-services.php
   PHP_MEMORY_LIMIT: 512M
+  PHP_INI_SCAN_DIR: ':/etc/devstack/php'
   PHP_OPCACHE_VALIDATE_TIMESTAMPS: 1
   PHP_OPCACHE_REVALIDATE_FREQ: 0
 
@@ -39,6 +41,11 @@ x-app-secrets: &app-secrets
 x-php-app: &php-app
   <<: [*php-image, *hardening]
   volumes: *project-volumes
+  networks: &shared-networks
+    - default
+    - devstack
+  dns: &devstack-dns
+    - 10.231.0.53
   environment:
     <<: [*app-secrets, *dev-php-env]
   depends_on:
@@ -59,8 +66,8 @@ services:
         '--watch',
       ]
     labels:
-      dev.orbstack.domains: ${COMPOSE_PROJECT_NAME:-laravel-skeleton}.orb.local
-      dev.orbstack.http-port: 8080
+      dev.domains: ${COMPOSE_PROJECT_NAME:-laravel-skeleton}.test
+      dev.http-port: 8080
     healthcheck:
       test: ['CMD', 'curl', '--fail', '--silent', '--output', '/dev/null', 'http://127.0.0.1:8080/up']
       interval: 5s
@@ -76,15 +83,17 @@ services:
       test: ['CMD', 'healthcheck-queue']
       interval: 30s
 
-  reverb:
+  reverb-server:
     <<: [*php-image, *hardening]
     command: ['php', 'artisan', 'reverb:start', '--host=0.0.0.0', '--port=8081']
     volumes: *project-volumes
+    networks: *shared-networks
+    dns: *devstack-dns
     environment:
       <<: *dev-php-env
     labels:
-      dev.orbstack.domains: reverb.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.orb.local
-      dev.orbstack.http-port: 8081
+      dev.domains: reverb.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.test
+      dev.http-port: 8081
     healthcheck:
       test: ['CMD', 'healthcheck-reverb']
       interval: 30s
@@ -93,6 +102,8 @@ services:
     <<: [*php-image, *hardening]
     command: ['bash', 'docker/dev/codegen.sh']
     volumes: *project-volumes
+    networks: *shared-networks
+    dns: *devstack-dns
     environment:
       <<: *dev-php-env
     healthcheck:
@@ -107,7 +118,8 @@ services:
     command: ['bun', '--bun', 'run', 'dev']
     environment:
       DEV_VITE_CONTAINER: '1'
-      DEV_VITE_ORIGIN: https://vite.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.orb.local
+      DEV_VITE_ORIGIN: https://vite.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.test
+      NODE_EXTRA_CA_CERTS: /etc/devstack/root.crt
     volumes:
       - *project
       - *ro-git
@@ -125,10 +137,13 @@ services:
       - *ro-compose-dev-yaml
       - *ro-dockerfile
       - *ro-docker-compose-yaml
+      - *devstack-ca
       - node_modules:/var/www/html/node_modules
     labels:
-      dev.orbstack.domains: vite.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.orb.local
-      dev.orbstack.http-port: 5173
+      dev.domains: vite.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.test
+      dev.http-port: 5173
+    networks: *shared-networks
+    dns: *devstack-dns
     <<: *hardening
     cap_drop:
       - ALL
@@ -140,7 +155,7 @@ services:
     build:
       context: docker/dev
     image: devstack-tools:4
-    command: ['bash', 'docker/dev/with-orbstack-ca.sh', 'sleep', 'infinity']
+    command: ['bash', '/etc/devstack/with-dev-ca.sh', 'sleep', 'infinity']
     init: true
     healthcheck:
       disable: true
@@ -162,6 +177,7 @@ services:
       - *ro-compose-dev-yaml
       - *ro-dockerfile
       - *ro-docker-compose-yaml
+      - *devstack-ca
       - ${DEV_GIT_COMMON_DIR:-./.git}:${DEV_GIT_COMMON_DIR:-/mnt/main-git}:ro
       - node_modules:/var/www/html/node_modules
       - composer-cache:/composer/cache
@@ -175,6 +191,10 @@ services:
       PHP_MEMORY_LIMIT: '-1'
       APP_SERVICES_CACHE: /tmp/laravel-services.php
       COMPOSER_PROCESS_TIMEOUT: '0'
+      PHP_INI_SCAN_DIR: ':/etc/devstack/php'
+      NODE_EXTRA_CA_CERTS: /etc/devstack/root.crt
+    networks: *shared-networks
+    dns: *devstack-dns
     <<: *hardening
     depends_on:
       pgsql:
@@ -196,9 +216,6 @@ services:
       timeout: 3s
       retries: 30
 
-  mailpit:
-    image: axllent/mailpit:v1.31.6
-
 volumes:
   node_modules:
   composer-cache:
@@ -208,3 +225,10 @@ volumes:
   rector-cache:
   phpstan-cache:
   pgsql-data:
+  devstack-ca:
+    external: true
+
+networks:
+  devstack:
+    name: devstack
+    external: true

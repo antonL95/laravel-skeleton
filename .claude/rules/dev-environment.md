@@ -1,10 +1,10 @@
 ---
-description: Local development runs in Docker on OrbStack through bin/dev
+description: Local development runs in Docker through bin/dev
 ---
 
 # Local development environment
 
-The application runs in Docker on OrbStack. `bin/dev` starts the stack and runs every PHP, Composer and Bun command inside a container. Nothing runs on the Mac directly, and no secret ever touches the disk.
+The application runs in Docker. `bin/dev` starts the stack and runs every PHP, Composer and Bun command inside a container. Nothing runs on the Mac directly, and no secret ever touches the disk.
 
 ## Never run project tooling on the host
 
@@ -21,7 +21,8 @@ Never run `php`, `composer`, `bun`, `bunx`, `npm`, `npx`, `pnpm` or `node` on th
 
 ## The running stack
 
-- The app is served at https://laravel-skeleton.orb.local, Vite at https://vite.laravel-skeleton.orb.local and Reverb at https://reverb.laravel-skeleton.orb.local. A worktree has its own stack at `https://laravel-skeleton-<folder>.orb.local`. Use the Boost `get-absolute-url` tool for links.
+- The app is served at https://laravel-skeleton.test, Vite at https://vite.laravel-skeleton.test and Reverb at https://reverb.laravel-skeleton.test. A worktree has its own stack at `https://laravel-skeleton-<folder>.test`. The devstack router serves these names with certificates from its local CA, which the containers trust through the `devstack-ca` volume at `/etc/devstack`. Use the Boost `get-absolute-url` tool for links.
+- Reverb runs in this stack as the `reverb-server` service, and the app reaches it at its https address. Mail goes to the shared devstack Mailpit at https://mailpit.devstack.test, which `bin/dev up` starts from the devstack checkout next to this one.
 - Never start a server. If the site does not answer, the stack is down: ask the user, or run `bin/dev up`.
 - Code changes apply without restarts: Octane watches PHP files and Vite serves HMR. If a frontend change does not show, check the stack with `bin/dev compose ps` before building anything.
 - The queue worker only runs when the stack was started with `bin/dev up --workers`. It can call paid outside APIs, so start it only when a task needs it and stop it with `bin/dev workers:stop` afterwards.

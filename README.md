@@ -113,11 +113,11 @@ Multi-stage `Dockerfile` (PHP 8.5, FrankenPHP) builds three targets and `docker-
 
 ## Local development
 
-The local stack runs in Docker on OrbStack. No PHP, Composer, Bun or Node runs on the Mac: every install, build and test runs inside a container. Secrets never touch the disk. `bin/dev` reads them from Bitwarden Secrets Manager and hands them only to `php`, `queue`. Every other container and every one off Composer or Bun run gets no secrets.
+The local stack runs in Docker. No PHP, Composer, Bun or Node runs on the Mac: every install, build and test runs inside a container. Secrets never touch the disk. `bin/dev` reads them from Bitwarden Secrets Manager and hands them only to `php`, `queue`. Every other container and every one off Composer or Bun run gets no secrets.
 
 ### One time setup
 
-1. Install [OrbStack](https://orbstack.dev/) and the Bitwarden Secrets Manager CLI `bws` from the [Bitwarden SDK releases](https://github.com/bitwarden/sdk-sm/releases).
+1. Set up `antonL95/devstack` next to this checkout as its readme describes, including any setup your Docker runtime needs. Install the Bitwarden Secrets Manager CLI `bws` from the [Bitwarden SDK releases](https://github.com/bitwarden/sdk-sm/releases).
 2. Store the machine account access token in the macOS Keychain, once per Mac (the command prompts for it): `security add-generic-password -a "$USER" -s bws-dev -w`.
 3. Create `.dev.local` in the project root (it is gitignored) with the id of the Bitwarden project that holds the dev secrets: `echo 'BWS_PROJECT_ID=<project id>' > .dev.local`.
 4. The Bitwarden project is shared by several applications, so this application's secrets carry the `LARAVEL_SKELETON_` prefix, which `bin/dev` removes before the stack starts: `LARAVEL_SKELETON_APP_KEY`.
@@ -129,8 +129,12 @@ The local stack runs in Docker on OrbStack. No PHP, Composer, Bun or Node runs o
    bin/dev up
    bin/dev artisan migrate
    ```
+   `bin/dev up` also starts devstack, which creates the local CA.
+7. Run `bin/devstack trust` once in the devstack checkout, so the Mac trusts the local CA and resolves `*.test` names. Then open https://laravel-skeleton.test.
 
-The stack serves the application at https://laravel-skeleton.orb.local, Vite at https://vite.laravel-skeleton.orb.local and Reverb at https://reverb.laravel-skeleton.orb.local. OrbStack issues trusted certificates for these names on the Mac and inside the containers. From the Mac, the services are reachable by name: Mailpit at http://mailpit.laravel-skeleton.orb.local:8025.
+The stack serves the application at https://laravel-skeleton.test, Vite at https://vite.laravel-skeleton.test and Reverb at https://reverb.laravel-skeleton.test. The devstack router issues the certificates for these names from its local CA. The containers trust that CA through the `devstack-ca` volume mounted at `/etc/devstack`, and they resolve `*.test` through the devstack DNS, so the app broadcasts to its own Reverb server through the same https address the browser uses. Chromium in the `tools` container trusts the CA too, because the browser tests open the Reverb address.
+
+Reverb runs in this stack, in the `reverb-server` container with local keys. The service is not named `reverb`, so that it does not take over the `reverb` network name of the shared devstack Reverb. Mail goes to the shared devstack Mailpit at https://mailpit.devstack.test, which `bin/dev up` starts. The last `bin/dev down` stops the shared devstack services too.
 
 ### Daily commands
 
@@ -159,7 +163,7 @@ To add a secret, create it in Bitwarden with the `LARAVEL_SKELETON_` prefix, add
 
 ### Worktrees
 
-Every git worktree gets its own stack named after its folder, served at `https://laravel-skeleton-<folder>.orb.local`. Inside a new worktree run `bin/dev worktree:init` (it copies `.env` with the worktree's URLs and `.dev.local`), then the install commands above. `bin/dev worktree:list` shows the stacks, `bin/dev worktree:remove <name> [--force]` deletes a worktree together with its containers and volumes (it keeps the branch and refuses uncommitted changes without `--force`), and `bin/dev worktree:prune` deletes stacks whose worktree was removed some other way.
+Every git worktree gets its own stack named after its folder, served at `https://laravel-skeleton-<folder>.test`, with Vite and Reverb at `vite.` and `reverb.` in front of that name. Inside a new worktree run `bin/dev worktree:init` (it copies `.env` with the worktree's URLs and `.dev.local`), then the install commands above. `bin/dev worktree:list` shows the stacks, `bin/dev worktree:remove <name> [--force]` deletes a worktree together with its containers and volumes (it keeps the branch and refuses uncommitted changes without `--force`), and `bin/dev worktree:prune` deletes stacks whose worktree was removed some other way.
 
 ### Files the containers cannot change
 

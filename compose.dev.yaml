@@ -125,6 +125,7 @@ services:
     working_dir: /var/www/html
     command: ['bun', '--bun', 'run', 'dev']
     environment:
+      BUN_INSTALL_CACHE_DIR: /bun-cache
       DEV_VITE_CONTAINER: '1'
       DEV_VITE_ORIGIN: https://vite.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.test
       NODE_EXTRA_CA_CERTS: /etc/devstack/root.crt
@@ -147,6 +148,7 @@ services:
       - *ro-docker-compose-yaml
       - *devstack-ca
       - node_modules:/var/www/html/node_modules
+      - bun-cache:/bun-cache
     labels:
       dev.domains: vite.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.test
       dev.http-port: 5173
@@ -160,9 +162,8 @@ services:
         condition: service_healthy
 
   tools:
-    build:
-      context: docker/dev
-    image: laravel-skeleton-tools:4
+    image: ${DEV_TOOLS_IMAGE:-devstack-php-tools}
+    pull_policy: never
     command: ['bash', '/etc/devstack/with-dev-ca.sh', 'sleep', 'infinity']
     init: true
     healthcheck:
@@ -245,7 +246,10 @@ services:
 volumes:
   node_modules:
   composer-cache:
-    name: laravel-skeleton-composer-cache
+    name: devstack-composer-cache
+    external: true
+  bun-cache:
+    name: devstack-bun-cache
     external: true
   pest-cache:
   rector-cache:

@@ -168,6 +168,10 @@ Add a secret only when it works outside this machine, such as an API key. Give e
 
 Every git worktree gets its own stack named after its folder, served at `https://laravel-skeleton-<folder>.test`, with Vite and Reverb at `vite.` and `reverb.` in front of that name. Inside a new worktree run `bin/dev worktree:init` (it copies `.env` with the worktree's URLs, without the app key, and `.dev.local` when there is one), then the install commands above. `bin/dev worktree:list` shows the stacks, `bin/dev worktree:remove <name> [--force]` deletes a worktree together with its containers and volumes (it keeps the branch and refuses uncommitted changes without `--force`), and `bin/dev worktree:prune` deletes stacks whose worktree was removed some other way.
 
+### Files shared between projects and worktrees
+
+The `tools` container uses the PHP tools image that devstack builds once for every project. The Playwright version it holds is set in `bin/dev` as `playwright_version` and has to match the `playwright` package. Composer and Bun keep their downloads in the `devstack-composer-cache` and `devstack-bun-cache` volumes, which every project uses. `bin/dev worktree:init` clones `vendor` from the main checkout, which takes almost no disk space on APFS.
+
 ### Files the containers cannot change
 
 The project is mounted read and write, because the containers install dependencies, format code and generate files. Files that run on the Mac outside Docker are mounted read only on top of it: `.git`, `.claude`, `.agents`, `.codex`, `.github`, `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `opencode.json`, `.idea`, `bin`, `docker`, `compose.dev.yaml`, `Dockerfile`, `docker-compose.yaml`. Package code running in a container can therefore not plant a git hook or change what `bin/dev` or Compose starts. A new file of that kind needs an entry in `x-project-volumes` in `compose.dev.yaml`, repeated in the services that list their volumes one by one.

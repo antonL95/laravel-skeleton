@@ -8,7 +8,9 @@ keychain_service="bws-dev"
 local_config="$project_root/.dev.local"
 secret_prefix="LARAVEL_SKELETON_"
 main_stack_name="laravel-skeleton"
-shared_composer_cache="$main_stack_name-composer-cache"
+shared_composer_cache="devstack-composer-cache"
+shared_bun_cache="devstack-bun-cache"
+playwright_version="1.65.1"
 shared_services="mailpit rustfs"
 app_service="php"
 secret_services=(php queue)
@@ -246,6 +248,10 @@ init_worktree() {
         fi
     done
 
+    if [ -d "$main_worktree/vendor" ] && [ ! -e vendor ]; then
+        cp -Rc "$main_worktree/vendor" vendor
+    fi
+
     cat <<DONE
 Prepared stack $COMPOSE_PROJECT_NAME at https://$COMPOSE_PROJECT_NAME.test. Next:
   bin/dev composer install
@@ -428,10 +434,15 @@ case "$subcommand" in
     *)
         check_env_file
         docker volume create "$shared_composer_cache" >/dev/null
+        docker volume create "$shared_bun_cache" >/dev/null
         require_devstack
         case "$subcommand" in
             down | workers:stop | logs) ;;
-            *) "$devstack_bin" prepare ;;
+            *)
+                "$devstack_bin" prepare
+                DEV_TOOLS_IMAGE="$("$devstack_bin" php-tools "$playwright_version")"
+                export DEV_TOOLS_IMAGE
+                ;;
         esac
         ;;
 esac

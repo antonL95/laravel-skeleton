@@ -125,7 +125,6 @@ services:
     working_dir: /var/www/html
     command: ['bun', '--bun', 'run', 'dev']
     environment:
-      BUN_INSTALL_CACHE_DIR: /bun-cache
       DEV_VITE_CONTAINER: '1'
       DEV_VITE_ORIGIN: https://vite.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.test
       NODE_EXTRA_CA_CERTS: /etc/devstack/root.crt
@@ -147,8 +146,9 @@ services:
       - *ro-dockerfile
       - *ro-docker-compose-yaml
       - *devstack-ca
-      - node_modules:/var/www/html/node_modules
-      - bun-cache:/bun-cache
+      - node_modules:/var/www/html/node_modules:ro
+      - vite-cache:/var/www/html/node_modules/.vite
+      - vite-temp:/var/www/html/node_modules/.vite-temp
     labels:
       dev.domains: vite.${COMPOSE_PROJECT_NAME:-laravel-skeleton}.test
       dev.http-port: 5173
@@ -160,6 +160,35 @@ services:
     depends_on:
       codegen:
         condition: service_healthy
+
+  bun-install:
+    image: oven/bun:1.4.4-slim
+    profiles: ['install']
+    working_dir: /var/www/html
+    environment:
+      BUN_INSTALL_CACHE_DIR: /bun-cache
+    volumes:
+      - *project
+      - *ro-git
+      - *ro-claude
+      - *ro-agents
+      - *ro-codex
+      - *ro-github
+      - *ro-agents-md
+      - *ro-claude-md
+      - *ro-mcp-json
+      - *ro-opencode-json
+      - *ro-idea
+      - *ro-bin
+      - *ro-docker
+      - *ro-compose-dev-yaml
+      - *ro-dockerfile
+      - *ro-docker-compose-yaml
+      - node_modules:/var/www/html/node_modules
+      - bun-cache:/bun-cache
+    <<: *hardening
+    cap_drop:
+      - ALL
 
   tools:
     image: ${DEV_TOOLS_IMAGE:-devstack-php-tools}
@@ -188,7 +217,7 @@ services:
       - *ro-docker-compose-yaml
       - *devstack-ca
       - ${DEV_GIT_COMMON_DIR:-./.git}:${DEV_GIT_COMMON_DIR:-/mnt/main-git}:ro
-      - node_modules:/var/www/html/node_modules
+      - node_modules:/var/www/html/node_modules:ro
       - composer-cache:/composer/cache
       - pest-cache:/var/www/.pest
       - rector-cache:/tmp/rector_cached_files
@@ -245,6 +274,10 @@ services:
 
 volumes:
   node_modules:
+    name: ${DEV_NODE_MODULES:-laravel-skeleton-node-modules}
+    external: true
+  vite-cache:
+  vite-temp:
   composer-cache:
     name: devstack-composer-cache
     external: true

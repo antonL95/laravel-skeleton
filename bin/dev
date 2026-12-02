@@ -75,6 +75,8 @@ Usage: bin/dev <command> [arguments]
   composer ...      Run Composer in a one off tools container without app secrets
   bun ...           Run Bun in a one off bun container without secrets
 
+  node-modules:prune          Delete shared node_modules that no worktree uses
+
   worktree:init               Prepare .env and .dev.local in a new git worktree
   worktree:list               List the worktrees with their stacks
   worktree:remove <name> [--force]
@@ -362,6 +364,63 @@ unprefix_secrets_and_exec() {
     exec "$@"
 }
 
+node_modules_volume() {
+    local lockfile="$1/bun.lock"
+    [ -f "$lockfile" ] || return 0
+    echo "$main_stack_name-node-modules-$(shasum -a 256 "$lockfile" | cut -c1-12)"
+}
+
+select_node_modules() {
+    DEV_NODE_MODULES="$(node_modules_volume "$project_root")"
+    [ -n "$DEV_NODE_MODULES" ] || fail "missing bun.lock."
+    export DEV_NODE_MODULES
+    docker volume create --label "devstack.node-modules=$main_stack_name" "$DEV_NODE_MODULES" >/dev/null
+}
+
+install_node_modules() {
+    select_node_modules
+    docker compose --profile install run --rm --no-deps -T bun-install bash -c '
+        exec 9>node_modules/.install.lock
+        flock 9
+        [ -f node_modules/.installed ] && exit 0
+        mkdir -p node_modules/.vite node_modules/.vite-temp
+        bun install --frozen-lockfile && touch node_modules/.installed
+    '
+}
+
+run_bun() {
+    case "${1:-}" in
+        add | remove | rm | update | install | i)
+            local frozen=0 argument
+            for argument in "$@"; do
+                [ "$argument" != "--frozen-lockfile" ] || frozen=1
+            done
+            if [ "$frozen" -eq 0 ]; then
+                select_node_modules
+                docker compose --profile install run --rm --no-deps -T bun-install bun "$@" --lockfile-only
+            fi
+            install_node_modules
+            if [ -n "$(docker compose ps -q bun 2>/dev/null)" ]; then
+                docker compose up -d --no-deps bun tools
+            fi
+            ;;
+        *)
+            install_node_modules
+            docker compose run --rm --no-deps ${no_tty[@]+"${no_tty[@]}"} bun bun "$@"
+            ;;
+    esac
+}
+
+prune_node_modules() {
+    local used volume path
+    used="$(worktree_paths | while IFS= read -r path; do node_modules_volume "$path"; done)"
+    for volume in $(docker volume ls -q --filter "label=devstack.node-modules=$main_stack_name"); do
+        if ! grep -qx "$volume" <<<"$used"; then
+            docker volume rm "$volume" >/dev/null 2>&1 && echo "Removed $volume" || echo "Kept $volume, a container still uses it"
+        fi
+    done
+}
+
 throwaway_app_key() {
     echo "base64:$(head -c 32 /dev/urandom | base64)"
 }
@@ -430,7 +489,7 @@ subcommand="$1"
 shift
 
 case "$subcommand" in
-    help | -h | --help | secrets:check | __unprefix | worktree:*) ;;
+    help | -h | --help | secrets:check | node-modules:prune | __unprefix | worktree:*) ;;
     *)
         check_env_file
         docker volume create "$shared_composer_cache" >/dev/null
@@ -442,6 +501,7 @@ case "$subcommand" in
                 "$devstack_bin" prepare
                 DEV_TOOLS_IMAGE="$("$devstack_bin" php-tools "$playwright_version")"
                 export DEV_TOOLS_IMAGE
+                select_node_modules
                 ;;
         esac
         ;;
@@ -455,6 +515,7 @@ case "$subcommand" in
         fi
         ensure_app_key
         start_shared_services
+        install_node_modules
         with_secrets docker compose up -d --build "$@"
         ;;
     workers:stop)
@@ -524,7 +585,10 @@ case "$subcommand" in
         fi
         ;;
     bun)
-        docker compose run --rm --no-deps ${no_tty[@]+"${no_tty[@]}"} bun bun "$@"
+        run_bun "$@"
+        ;;
+    node-modules:prune)
+        prune_node_modules
         ;;
     secrets:check)
         check_secrets

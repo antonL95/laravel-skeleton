@@ -172,6 +172,8 @@ Every git worktree gets its own stack named after its folder, served at `https:/
 
 The `tools` container uses the PHP tools image that devstack builds once for every project. The Playwright version it holds is set in `bin/dev` as `playwright_version` and has to match the `playwright` package. Composer and Bun keep their downloads in the `devstack-composer-cache` and `devstack-bun-cache` volumes, which every project uses. `bin/dev worktree:init` clones `vendor` from the main checkout, which takes almost no disk space on APFS.
 
+`node_modules` is a volume named after the hash of `bun.lock`, so worktrees with the same lockfile share one copy. Only `bun-install` can write to it, one install at a time, and every other container mounts it read only. Vite keeps its cache in volumes of its own stack. `bin/dev up` installs what is missing. Adding or updating a package changes the lockfile and therefore fills a new volume, which leaves other worktrees alone. `bin/dev node-modules:prune` deletes the volumes no worktree uses.
+
 ### Files the containers cannot change
 
 The project is mounted read and write, because the containers install dependencies, format code and generate files. Files that run on the Mac outside Docker are mounted read only on top of it: `.git`, `.claude`, `.agents`, `.codex`, `.github`, `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `opencode.json`, `.idea`, `bin`, `docker`, `compose.dev.yaml`, `Dockerfile`, `docker-compose.yaml`. Package code running in a container can therefore not plant a git hook or change what `bin/dev` or Compose starts. A new file of that kind needs an entry in `x-project-volumes` in `compose.dev.yaml`, repeated in the services that list their volumes one by one.

@@ -121,7 +121,7 @@ services:
       retries: 90
 
   bun:
-    image: oven/bun:1.4.4-slim
+    image: oven/bun:${DEV_BUN_VERSION:?run this through bin/dev}-slim
     working_dir: /var/www/html
     command: ['bun', '--bun', 'run', 'dev']
     environment:
@@ -162,7 +162,7 @@ services:
         condition: service_healthy
 
   bun-install:
-    image: oven/bun:1.4.4-slim
+    image: oven/bun:${DEV_BUN_VERSION:?run this through bin/dev}-slim
     profiles: ['install']
     working_dir: /var/www/html
     environment:
@@ -218,7 +218,6 @@ services:
       - *devstack-ca
       - ${DEV_GIT_COMMON_DIR:-./.git}:${DEV_GIT_COMMON_DIR:-/mnt/main-git}:ro
       - node_modules:/var/www/html/node_modules:ro
-      - composer-cache:/composer/cache
       - pest-cache:/var/www/.pest
       - rector-cache:/tmp/rector_cached_files
       - phpstan-cache:/tmp/phpstan
@@ -278,9 +277,6 @@ volumes:
     external: true
   vite-cache:
   vite-temp:
-  composer-cache:
-    name: devstack-composer-cache
-    external: true
   bun-cache:
     name: devstack-bun-cache
     external: true

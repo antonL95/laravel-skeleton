@@ -35,8 +35,16 @@ x-dev-php-env: &dev-php-env
   PHP_OPCACHE_VALIDATE_TIMESTAMPS: 1
   PHP_OPCACHE_REVALIDATE_FREQ: 0
 
-x-app-secrets: &app-secrets
-  APP_KEY:
+x-app-secrets: &app-secrets {}
+
+x-local-storage: &local-storage
+  DO_ACCESS_KEY_ID: devstack
+  DO_SECRET_ACCESS_KEY: devstack-local-secret
+  DO_DEFAULT_REGION: us-east-1
+  DO_BUCKET: ${COMPOSE_PROJECT_NAME:-laravel-skeleton}
+  DO_ENDPOINT: https://s3.devstack.test
+  DO_URL: https://s3.devstack.test/${COMPOSE_PROJECT_NAME:-laravel-skeleton}
+  DO_USE_PATH_STYLE_ENDPOINT: 'true'
 
 x-php-app: &php-app
   <<: [*php-image, *hardening]
@@ -47,7 +55,7 @@ x-php-app: &php-app
   dns: &devstack-dns
     - 10.231.0.53
   environment:
-    <<: [*app-secrets, *dev-php-env]
+    <<: [*app-secrets, *local-storage, *dev-php-env]
   depends_on:
     pgsql:
       condition: service_healthy
@@ -199,6 +207,24 @@ services:
     depends_on:
       pgsql:
         condition: service_healthy
+
+  s3-bucket:
+    <<: [*php-image, *hardening]
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        s3() { curl --silent --show-error --output /dev/null --aws-sigv4 aws:amz:us-east-1:s3 --user devstack:devstack-local-secret "$$@"; }
+        s3 --write-out "create bucket $$BUCKET: HTTP %{http_code}\n" --request PUT "http://rustfs:9000/$$BUCKET"
+        s3 --write-out "public read: HTTP %{http_code}\n" --request PUT --header 'Content-Type: application/json' \
+          --data "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::$$BUCKET/*\"]}]}" \
+          "http://rustfs:9000/$$BUCKET?policy"
+    environment:
+      BUCKET: ${COMPOSE_PROJECT_NAME:-laravel-skeleton}
+    networks: *shared-networks
+    dns: *devstack-dns
+    healthcheck:
+      disable: true
+    restart: 'no'
 
   pgsql:
     image: pgvector/pgvector:0.8.7-pg18-trixie

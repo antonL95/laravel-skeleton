@@ -113,16 +113,13 @@ Multi-stage `Dockerfile` (PHP 8.5, FrankenPHP) builds three targets and `docker-
 
 ## Local development
 
-The local stack runs in Docker. No PHP, Composer, Bun or Node runs on the Mac: every install, build and test runs inside a container. Secrets never touch the disk. `bin/dev` reads them from Bitwarden Secrets Manager and hands them only to `php`, `queue`. Every other container and every one off Composer or Bun run gets no secrets.
+The local stack runs in Docker. No PHP, Composer, Bun or Node runs on the Mac: every install, build and test runs inside a container. The skeleton needs no secrets: the app key is generated, and storage, mail and Reverb are local services with fixed values. When an app adds real secrets, `bin/dev` reads them from Bitwarden Secrets Manager and hands them only to `php` and `queue`, and they never touch the disk.
 
 ### One time setup
 
-1. Set up `antonL95/devstack` next to this checkout as its readme describes, including any setup your Docker runtime needs. Install the Bitwarden Secrets Manager CLI `bws` from the [Bitwarden SDK releases](https://github.com/bitwarden/sdk-sm/releases).
-2. Store the machine account access token in the macOS Keychain, once per Mac (the command prompts for it): `security add-generic-password -a "$USER" -s bws-dev -w`.
-3. Create `.dev.local` in the project root (it is gitignored) with the id of the Bitwarden project that holds the dev secrets: `echo 'BWS_PROJECT_ID=<project id>' > .dev.local`.
-4. The Bitwarden project is shared by several applications, so this application's secrets carry the `LARAVEL_SKELETON_` prefix, which `bin/dev` removes before the stack starts: `LARAVEL_SKELETON_APP_KEY`.
-5. Copy `.env.example` to `.env`. It holds only non secret configuration.
-6. Install the dependencies and start the stack:
+1. Set up `antonL95/devstack` next to this checkout as its readme describes, including any setup your Docker runtime needs.
+2. Copy `.env.example` to `.env`. It holds only non secret configuration. The first `bin/dev up` generates a local `APP_KEY` in it.
+3. Install the dependencies and start the stack:
    ```bash
    bin/dev composer install
    bin/dev bun install
@@ -130,20 +127,20 @@ The local stack runs in Docker. No PHP, Composer, Bun or Node runs on the Mac: e
    bin/dev artisan migrate
    ```
    `bin/dev up` also starts devstack, which creates the local CA.
-7. Run `bin/devstack trust` once in the devstack checkout, so the Mac trusts the local CA and resolves `*.test` names. Then open https://laravel-skeleton.test.
+4. Run `bin/devstack trust` once in the devstack checkout, so the Mac trusts the local CA and resolves `*.test` names. Then open https://laravel-skeleton.test.
 
 The stack serves the application at https://laravel-skeleton.test, Vite at https://vite.laravel-skeleton.test and Reverb at https://reverb.laravel-skeleton.test. The devstack router issues the certificates for these names from its local CA. The containers trust that CA through the `devstack-ca` volume mounted at `/etc/devstack`, and they resolve `*.test` through the devstack DNS, so the app broadcasts to its own Reverb server through the same https address the browser uses. Chromium in the `tools` container trusts the CA too, because the browser tests open the Reverb address.
 
-Reverb runs in this stack, in the `reverb-server` container with local keys. The service is not named `reverb`, so that it does not take over the `reverb` network name of the shared devstack Reverb. Mail goes to the shared devstack Mailpit at https://mailpit.devstack.test, which `bin/dev up` starts. The last `bin/dev down` stops the shared devstack services too.
+Reverb runs in this stack, in the `reverb-server` container with local keys. The service is not named `reverb`, so that it does not take over the `reverb` network name of the shared devstack Reverb. Mail goes to the shared devstack Mailpit at https://mailpit.devstack.test. Files on the `digital_ocean` disk go to the shared devstack RustFS at https://s3.devstack.test, in a bucket named after the stack that anyone on this machine can read. `bin/dev up` starts both and creates the bucket. The last `bin/dev down` stops the shared devstack services too.
 
 ### Daily commands
 
 | Command | What it does |
 |---------|--------------|
-| `bin/dev up` | Builds the images and starts the stack with secrets from Bitwarden. The queue worker stays off |
+| `bin/dev up` | Builds the images and starts the stack, with secrets from Bitwarden when the app lists any. The queue worker stays off |
 | `bin/dev up --workers` | Also starts the queue worker. It can call outside services and paid APIs, so start it only when you need it |
 | `bin/dev workers:stop` | Stops the queue worker |
-| `bin/dev restart` | Recreates the running app containers (`php`, `queue`) with freshly fetched secrets |
+| `bin/dev restart` | Recreates the running app containers (`php`, `queue`) with freshly fetched secrets when the app lists any |
 | `bin/dev down` | Stops the stack and keeps the data volumes. Stacks never start on their own, so after a reboot run `bin/dev up` in the projects you work on |
 | `bin/dev down --others` | Stops every other `bin/dev` stack on this machine, of any project, and leaves this one running |
 | `bin/dev secrets:check` | Lists which of the expected secrets Bitwarden holds, by name only |
@@ -159,11 +156,17 @@ Reverb runs in this stack, in the `reverb-server` container with local keys. The
 
 Always go through `bin/dev`, including `bin/dev compose` instead of a plain `docker compose`. A plain `docker compose up` recreates the app containers without secrets, and only `bin/dev` checks that `.env` has not been changed to point Compose somewhere else.
 
-To add a secret, create it in Bitwarden with the `LARAVEL_SKELETON_` prefix, add its name without the prefix to `x-app-secrets` in `compose.dev.yaml` and run `bin/dev restart`.
+Add a secret only when it works outside this machine, such as an API key. Give everything else a fixed local value in `compose.dev.yaml`.
+
+1. Install the Bitwarden Secrets Manager CLI `bws` from the [Bitwarden SDK releases](https://github.com/bitwarden/sdk-sm/releases).
+2. Store the machine account access token in the macOS Keychain, once per Mac (the command prompts for it): `security add-generic-password -a "$USER" -s bws-dev -w`.
+3. Create `.dev.local` in the project root (it is gitignored) with the id of the Bitwarden project: `echo 'BWS_PROJECT_ID=<project id>' > .dev.local`.
+4. Create the secret in Bitwarden. Use the plain name when several apps share it, such as `OPENAI_API_KEY`, and the `LARAVEL_SKELETON_` prefix when only this app uses it. The prefixed one wins when both exist.
+5. Add its name without the prefix to `x-app-secrets` in `compose.dev.yaml` and run `bin/dev restart`.
 
 ### Worktrees
 
-Every git worktree gets its own stack named after its folder, served at `https://laravel-skeleton-<folder>.test`, with Vite and Reverb at `vite.` and `reverb.` in front of that name. Inside a new worktree run `bin/dev worktree:init` (it copies `.env` with the worktree's URLs and `.dev.local`), then the install commands above. `bin/dev worktree:list` shows the stacks, `bin/dev worktree:remove <name> [--force]` deletes a worktree together with its containers and volumes (it keeps the branch and refuses uncommitted changes without `--force`), and `bin/dev worktree:prune` deletes stacks whose worktree was removed some other way.
+Every git worktree gets its own stack named after its folder, served at `https://laravel-skeleton-<folder>.test`, with Vite and Reverb at `vite.` and `reverb.` in front of that name. Inside a new worktree run `bin/dev worktree:init` (it copies `.env` with the worktree's URLs, without the app key, and `.dev.local` when there is one), then the install commands above. `bin/dev worktree:list` shows the stacks, `bin/dev worktree:remove <name> [--force]` deletes a worktree together with its containers and volumes (it keeps the branch and refuses uncommitted changes without `--force`), and `bin/dev worktree:prune` deletes stacks whose worktree was removed some other way.
 
 ### Files the containers cannot change
 

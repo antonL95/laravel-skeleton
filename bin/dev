@@ -9,7 +9,7 @@ local_config="$project_root/.dev.local"
 secret_prefix="LARAVEL_SKELETON_"
 main_stack_name="laravel-skeleton"
 shared_composer_cache="$main_stack_name-composer-cache"
-shared_services="mailpit"
+shared_services="mailpit rustfs"
 app_service="php"
 secret_services=(php queue)
 test_script="test:unit-local"
@@ -55,10 +55,10 @@ usage() {
     cat <<USAGE
 Usage: bin/dev <command> [arguments]
 
-  up                Build and start the stack with secrets from Bitwarden
+  up                Build and start the stack, with secrets from Bitwarden if the app lists any
   up --workers      Also start the queue worker
   workers:stop      Stop the queue worker
-  restart           Recreate the app containers with fresh secrets from Bitwarden
+  restart           Recreate the app containers, with fresh secrets if the app lists any
   down              Stop the stack (volumes are kept)
   down --others     Stop every other bin/dev stack on this machine
   compose ...       Run any docker compose command against this checkout's stack
@@ -109,6 +109,11 @@ read_access_token() {
 }
 
 with_secrets() {
+    if [ -z "$(expected_secret_names)" ]; then
+        "$@"
+        return
+    fi
+
     command -v bws >/dev/null 2>&1 || fail "bws is not installed. See readme.md, Local development."
 
     local project_id token
@@ -126,6 +131,11 @@ expected_secret_names() {
 }
 
 check_secrets() {
+    if [ -z "$(expected_secret_names)" ]; then
+        echo "This app needs no secrets from Bitwarden."
+        return
+    fi
+
     command -v bws >/dev/null 2>&1 || fail "bws is not installed. See readme.md, Local development."
     command -v jq >/dev/null 2>&1 || fail "jq is not installed."
 
@@ -181,6 +191,30 @@ check_env_file() {
     [ -z "$unexpected" ] || fail ".env contains a Compose setting bin/dev does not expect, refusing to run: $unexpected"
 }
 
+ensure_app_key() {
+    if grep -qE '^APP_KEY=.+' .env; then
+        return
+    fi
+
+    local env_file
+    env_file="$(mktemp .env.XXXXXX)"
+    { grep -vE '^APP_KEY=' .env || true; echo "APP_KEY=$(throwaway_app_key)"; } > "$env_file"
+    cat "$env_file" > .env
+    rm "$env_file"
+    echo "Generated a local APP_KEY in .env."
+}
+
+clean_shared_data() {
+    local status=1
+    if [ -x "$devstack_bin" ]; then
+        status=0
+        "$devstack_bin" clean "$1" || status=$?
+    fi
+    if [ "$status" -ne 0 ]; then
+        echo "bin/dev: shared data for $1 was left behind in devstack. Start it and run: $devstack_bin clean $1" >&2
+    fi
+}
+
 remove_stack() {
     local volumes
     docker compose -p "$1" --profile '*' down --volumes --remove-orphans --timeout 5
@@ -188,14 +222,16 @@ remove_stack() {
     if [ -n "$volumes" ]; then
         docker volume rm $volumes >/dev/null
     fi
+    clean_shared_data "$1"
 }
 
 init_worktree() {
     [ "$project_root" != "$main_worktree" ] || fail "this is the main checkout. Run worktree:init inside a linked worktree."
     [ ! -e .env ] || fail ".env already exists in $project_root."
     [ -f "$main_worktree/.env" ] || fail "the main checkout has no .env to copy."
+    [ "${#COMPOSE_PROJECT_NAME}" -le 63 ] || fail "the stack name $COMPOSE_PROJECT_NAME is longer than the 63 characters an S3 bucket allows. Use a shorter worktree folder."
 
-    grep -vE '^COMPOSE_PROJECT_NAME=' "$main_worktree/.env" \
+    grep -vE '^(COMPOSE_PROJECT_NAME|APP_KEY)=' "$main_worktree/.env" \
         | sed "s/$main_stack_name\.test/$COMPOSE_PROJECT_NAME.test/g" > .env
     echo "COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME" >> .env
 
@@ -406,6 +442,7 @@ case "$subcommand" in
             shift
             export COMPOSE_PROFILES=workers
         fi
+        ensure_app_key
         start_shared_services
         with_secrets docker compose up -d --build "$@"
         ;;
@@ -415,6 +452,7 @@ case "$subcommand" in
         docker compose --profile workers stop $services
         ;;
     restart)
+        ensure_app_key
         start_shared_services
         with_secrets docker compose up -d --build --force-recreate $(restart_services) "$@"
         ;;

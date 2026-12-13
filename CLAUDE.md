@@ -1,55 +1,6 @@
 # Laravel Skeleton
 
-## Package Versions
-
-- php - 8.5
-- filament/filament - v5
-- inertiajs/inertia-laravel - v3
-- laravel/ai - v0
-- laravel/cashier - v16
-- laravel/fortify - v1
-- laravel/framework - v13
-- laravel/nightwatch - v1
-- laravel/octane - v2
-- laravel/pint - v1
-- laravel/prompts - v0
-- laravel/reverb - v1
-- laravel/socialite - v5
-- laravel/tinker - v3
-- laravel/wayfinder - dev-next
-- livewire/livewire - v4
-- larastan/larastan - v3
-- laravel/boost - v2
-- laravel/mcp - v0
-- laravel/pail - v1
-- laravel/sail - v1
-- spatie/laravel-data - v4
-- spatie/laravel-typescript-transformer - v3
-- pestphp/pest - v4
-- phpunit/phpunit - v12
-- rector/rector - v2
-- @inertiajs/react - v3
-- @inertiajs/vite - v3
-- react - v19
-- tailwindcss - v4
-- vite - v8
-- typescript - v7
-- @laravel/vite-plugin-wayfinder - v0
-- oxlint - v1
-- oxfmt - v0
-- laravel-echo - v2
-
-## Skills
-
-Activate domain-specific skills when working in that area:
-
-- `pest-testing` - When writing/debugging tests
-- `tailwindcss-development` - When styling components
-- `wayfinder-development` - When referencing backend routes in frontend
-- `inertia-react-development` - When building React/Inertia pages
-- `fortify-development` - When working on authentication or passkeys
-- `cashier-stripe-development` - When working on billing
-- `ai-sdk-development` - When working with AI/LLM integrations
+Installed package versions are in `composer.lock` and `package.json`.
 
 ## Rules
 

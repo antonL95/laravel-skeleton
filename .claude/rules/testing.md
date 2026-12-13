@@ -16,8 +16,7 @@ paths:
 - This project uses Pest for testing. Create tests: `php artisan make:test --pest {name}`.
 - Run tests: `php artisan test --compact` or filter: `php artisan test --compact --filter=testName`.
 - Do NOT delete tests without approval.
-- CRITICAL: ALWAYS use `search-docs` tool for version-specific Pest documentation and updated code examples.
-- IMPORTANT: Activate `pest-testing` skill when working with Pest or testing-related tasks.
+- Use `search-docs` for version-specific Pest documentation before non-trivial changes.
 
 ## Test Model Creation
 

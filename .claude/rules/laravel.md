@@ -6,7 +6,7 @@ paths:
 
 # Laravel
 
-CRITICAL: ALWAYS use `search-docs` tool for version-specific Laravel documentation and updated code examples.
+Use `search-docs` for version-specific Laravel documentation before non-trivial changes.
 
 ## Do Things the Laravel Way
 

@@ -11,8 +11,7 @@ paths:
 
 - Inertia creates fully client-side rendered SPAs without modern SPA complexity, leveraging existing server-side patterns.
 - Components live in `resources/js/pages`. Use `Inertia::render()` for server-side routing instead of Blade views.
-- ALWAYS use `search-docs` tool for version-specific Inertia documentation and updated code examples.
-- IMPORTANT: Activate `inertia-react-development` skill when working with Inertia client-side patterns.
+- Use `search-docs` for version-specific Inertia documentation before non-trivial changes.
 
 ### Inertia v3 features
 
@@ -28,8 +27,7 @@ paths:
 ## Tailwind CSS
 
 - Always use existing Tailwind conventions; check project patterns before adding new ones.
-- ALWAYS use `search-docs` tool for version-specific Tailwind CSS documentation. Never rely on training data.
-- Activate `tailwindcss-development` skill when working with Tailwind CSS or styling-related tasks.
+- Use `search-docs` for version-specific Tailwind CSS documentation before non-trivial changes.
 - Formatting/linting is Oxc: `bun run format` (oxfmt, sorts Tailwind classes) and `bun run lint` (oxlint). Never reach for Prettier or ESLint.
 
 ## TypeScript types
@@ -62,7 +60,6 @@ DTOs passed to the frontend are auto-generated from PHP, never hand-written.
 
 Wayfinder generates TypeScript functions for Laravel routes. **This project relocates the generated output to `resources/js/wayfinder/`** (laravel/wayfinder `dev-next` + `scripts/patch-wayfinder.php`), so imports use `@/wayfinder/...`, not the upstream default `@/actions` / `@/routes`.
 
-- IMPORTANT: Activate `wayfinder-development` skill whenever referencing backend routes in frontend components.
 - Controller actions: `import { update } from '@/wayfinder/App/Http/Controllers/Settings/PasswordController';`
 - Fortify/vendor controllers: `import AuthenticatedSessionController from '@/wayfinder/Laravel/Fortify/Http/Controllers/AuthenticatedSessionController';`
 - Named routes: `import { dashboard, register } from '@/wayfinder/routes';` and grouped routes `import { store } from '@/wayfinder/routes/passkey';`
@@ -87,7 +84,7 @@ User-facing copy is translated, never hardcoded in components.
 ## Comments
 
 - Do not write comments in TS or TSX files. No JSDoc prose, no `{/* Section */}` JSX labels, no code narration. Code should explain itself through naming and structure.
-- `TODO`, `FIXME`, `HACK`, `XXX`, commented-out code, and `{/* Section */}` banner labels must not exist anywhere in the repo. Never add one, and delete any you touch. Track pending work in the issue tracker, not in the source.
+- Do not add `TODO`, `FIXME`, `HACK`, `XXX`, commented-out code, or `{/* Section */}` banner labels. Leave existing ones alone unless your change makes them wrong. Track pending work in the issue tracker, not in the source.
 - In a `.ts` or `.tsx` file the signature carries the type, so a JSDoc block has nothing to add. In a plain `.js` file with no TypeScript to carry them, a JSDoc `@type`, `@param`, or `@returns` annotation is allowed and is the only JSDoc that is.
 - Do not write `/* */` comments in CSS files.
 - A comment survives only when a tool acts on the code because of it. These are directives, not comments, and must stay: `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `// @ts-check`, `/// <reference ... />` triple-slash directives, the `/** @jsxImportSource ... */` pragma, bundler pragmas (`/* @vite-ignore */`, `/* webpackChunkName: "..." */`), formatter pragmas (`// prettier-ignore`, `// oxfmt-ignore`), `/*! */` preserved-license blocks, `/* stylelint-disable-next-line <rule> */` in CSS, and oxlint suppressions naming a specific rule.

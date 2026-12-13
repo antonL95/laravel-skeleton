@@ -1,5 +1,5 @@
 ---
-description: Selector convention and structure for Pest 4 browser tests
+description: Selector convention and structure for Pest browser tests
 paths:
   - "tests/Browser/**/*.php"
   - "resources/js/pages/**/*.{ts,tsx}"
@@ -8,7 +8,7 @@ paths:
 
 # Browser Testing Selectors
 
-Browser tests live in `tests/Browser/` and use Pest 4's browser plugin. The plugin's `@name` selector resolves to `[data-testid="name"], [data-test="name"]` (see `vendor/pestphp/pest-plugin-browser/src/Support/GuessLocator.php`). Standardize on `data-testid` throughout this project; do not introduce `data-test`.
+Browser tests live in `tests/Browser/` and use Pest's browser plugin. The plugin's `@name` selector resolves to `[data-testid="name"], [data-test="name"]` (see `vendor/pestphp/pest-plugin-browser/src/Support/GuessLocator.php`). Standardize on `data-testid` throughout this project; do not introduce `data-test`.
 
 Tests target UI via stable `data-testid` attributes rather than visible text or CSS classes so that copy changes, styling changes, and component restructures do not break tests.
 
